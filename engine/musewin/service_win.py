@@ -1166,6 +1166,23 @@ async def watch_sessions(send: Callable[[dict], None], poll_s: float = 1.0) -> N
         await asyncio.sleep(poll_s)
 
 
+async def watch_jobs(send: Callable[[dict], None], jobs: long_commands.Jobs, poll_s: float = 1.0) -> None:
+    """Le cuenta a la app los comandos que siguen en segundo plano, cuando cambia algo más que el reloj."""
+    shown: list | None = None
+    while True:
+        try:
+            listing = await asyncio.to_thread(jobs.for_owner)
+            now = [{**job, "running_s": 0, "ended_s_ago": 0} for job in listing]
+            if now != shown:
+                shown = now
+                send({"event": "jobs", "jobs": listing})
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("could not list the background commands")
+        await asyncio.sleep(poll_s)
+
+
 async def keep_awake(keeper: awake.Awake, poll_s: float = 20.0) -> None:
     """Suelta el PC cuando Muse deja de trabajar, y lo retoma si una sesión suya sigue ocupada."""
     while True:
@@ -1743,6 +1760,13 @@ def run(app: bool = False) -> int:
                 elif message.get("op") == "session_stop":
                     sessions.stop(sessions_dir(), message.get("name"))
                     link.send({"event": "sessions", "sessions": sessions.listing(sessions_dir())})
+                elif message.get("op") == "job_stop":
+                    # Solo lo manda la app, por un clic del dueño. En un hilo: matar el árbol puede tardar.
+                    def stop_job(asked=message.get("id")) -> None:
+                        executor.jobs.stop_by_owner(asked)
+                        link.send({"event": "jobs", "jobs": executor.jobs.for_owner()})
+
+                    threading.Thread(target=stop_job, name="musewin-job-stop", daemon=True).start()
                 elif message.get("op") == "set_token":
                     # Solo se responde si quedó guardado: el token no vuelve a salir de aquí.
                     problem = first_setup.save_token(message.get("token"))
@@ -1916,6 +1940,7 @@ def run(app: bool = False) -> int:
                  asyncio.ensure_future(keep_awake(keeper))]
         if send is not None:
             tasks.append(asyncio.ensure_future(watch_sessions(send)))
+            tasks.append(asyncio.ensure_future(watch_jobs(send, executor.jobs)))
         try:
             await service.run()
         finally:

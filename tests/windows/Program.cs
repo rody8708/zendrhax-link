@@ -888,6 +888,39 @@ Check(routinesBack.Count == 2 && routinesBack[0] == morning && routinesBack[1] =
     (Routines.Reader, Routines.Writer, Routines.Runner) = (keptReader, keptWriter, keptRunner);
     Routines.Forget();
 }
+// La línea de cada rutina en el listado: lo que falla va primero y entero lo demás.
+{
+    const string twoSteps = """[{"command":"app.open","params":{"name":"x"}},{"command":"screen.read","params":{}}]""";
+    Check(Routines.Line(morning) == "Cada día a las 08:30" && Routines.Line(byHand) == "Solo cuando la mandes tú", "la línea dice cuándo sale");
+    Check(Routines.Line(byHand with { Steps = twoSteps, Alone = true }) == "Solo cuando la mandes tú · 2 pasos · puede lanzarse sola", "y cuántos pasos lleva y si puede salir sola");
+    Check(Routines.Line(byHand with { Alone = true }) == "Solo cuando la mandes tú", "sin pasos no puede lanzarse sola: no se dice");
+    Check(Routines.Line(morning with { LastRun = "2026-12-17", State = Routine.Failed }).StartsWith("La última vez no llegó · ")
+        && Routines.Line(morning with { LastRun = "2026-12-17", State = Routine.Pending }).StartsWith("La última vez, sin confirmar · ")
+        && Routines.Line(morning with { LastRun = "2026-12-17", State = Routine.Sent }) == "Cada día a las 08:30", "si la última no llegó, es lo primero que se lee");
+    Check(Routines.Line(morning with { Strange = true, State = Routine.Failed, LastRun = "x" }) == "Cambió por fuera de la app: ábrela y revísala", "la que cambió por fuera solo dice eso");
+}
+// Los comandos en segundo plano: lo que cuenta el motor, y lo que lee el dueño.
+{
+    var jobChanges = 0;
+    void Changed() => jobChanges++;
+    engine.JobsChanged += Changed;
+    engine.Handle("""{"event":"jobs","jobs":[{"id":"j-1","kind":"system.admin","state":"running","command":"winget  upgrade\n --all","cwd":"D:\\x","stopping":false,"running_s":125,"last":"50 %"},{"id":"j-2","kind":"system.run","state":"finished","command":"npm test","cwd":"","running_s":3700,"ended_s_ago":30,"exit_code":2,"timed_out":false,"last":"mal"},{"id":"j-3","kind":"system.run","state":"finished","command":"x","running_s":20,"ended_s_ago":0,"last":"error"}]}""");
+    Check(jobChanges == 1 && engine.Jobs.Count == 3 && engine.Jobs[0] is { IsRunning: true, AsAdministrator: true, Title: "winget upgrade --all", Folder: "D:\\x", Last: "50 %", ExitCode: null }, "comandos en segundo plano recibidos");
+    var told = engine.Jobs[0].Told;
+    Check(engine.Jobs[0].Line(told.AddSeconds(8)) == "Lleva 2 min 13 s · como administrador", "el reloj sigue contando sin que el motor lo repita");
+    Check((engine.Jobs[0] with { Stopping = true }).Line(told).StartsWith("Parándose…"), "al pararlo se dice");
+    Check(engine.Jobs[1].WentWrong && engine.Jobs[1].Line(engine.Jobs[1].Told.AddSeconds(5)) == "Terminó con un fallo (código 2) en 1 h 1 min · hace 35 s", "uno que falló dice con qué código");
+    Check(engine.Jobs[2].Line(engine.Jobs[2].Told).StartsWith("No se pudo hacer"), "uno que no llegó a hacerse no dice que terminó");
+    var one = engine.Jobs[1] with { ExitCode = 0 };
+    Check(!one.WentWrong && one.Line(one.Told).StartsWith("Terminó bien en 1 h 1 min"), "uno que acabó bien lo dice");
+    Check((one with { TimedOut = true }).WentWrong && (one with { TimedOut = true, ExitCode = -1 }).Line(one.Told).StartsWith("Se cortó al llegar a su límite"), "el cortado por tiempo no pasa por bueno");
+    Check((one with { State = BackgroundJob.StoppedByOwner }).Line(one.Told).StartsWith("Lo paraste tú") && !(one with { State = BackgroundJob.StoppedByOwner, ExitCode = -1 }).WentWrong, "el que paró el dueño no es un fallo");
+    Check((one with { State = BackgroundJob.StoppedByMuse }).Line(one.Told).StartsWith("Lo paró Muse"), "ni el que paró Muse");
+    engine.Handle("""{"event":"jobs","jobs":[]}""");
+    engine.Handle("""{"event":"jobs"}""");
+    Check(engine.Jobs.Count == 0, "sin comandos no queda ninguno");
+    engine.JobsChanged -= Changed;
+}
 // El archivo de las rutinas, en una carpeta de usar y tirar: nunca queda media lista.
 {
     var tempFolder = Directory.CreateTempSubdirectory("zl-rutinas-").FullName;

@@ -499,7 +499,8 @@ es cuánto puede hacer sin que lo veas antes.
   otra, y las rutinas con hora no salen: las que tocaban salen al reanudar si
   sigue siendo ese día, no las cambiaste y no cerraste la app. Si lo eliges, la pausa cierra
   también las terminales que Muse dejó abiertas. Un comando largo que seguía en
-  segundo plano se corta siempre, y también si cierras la app.
+  segundo plano se corta siempre, y también si cierras la app. Los comandos y las
+  terminales en marcha se ven, y se paran uno a uno, en la página «En marcha».
 - Si pones el ratón y el teclado en «Bloquear» o «Preguntar» mientras Muse
   está a mitad de una orden de varios pasos, la orden se corta antes del paso
   siguiente.
@@ -536,9 +537,10 @@ Para que sepas qué estás instalando:
   prueba).
 - **Nuevo y sin probar con un Muse de verdad:** «Sin preguntar durante un
   rato», leer documentos de Word, Excel, PowerPoint y PDF, «Enseñar a Muse»,
-  que un comando largo siga solo y el PC avise al terminar, y tener más de un
-  Muse en el PC. Se probaron con dobles y con documentos
-  de prueba. **Vincular un segundo Muse no se ha probado nunca**: la app
+  y tener más de un Muse en el PC. Se probaron con dobles y con documentos
+  de prueba. Que un comando largo siga solo y el PC avise al terminar se vio una
+  vez con un Muse de verdad: el aviso llegó, pero Muse gastó un turno esperando;
+  el arreglo de eso está sin probar. **Vincular un segundo Muse no se ha probado nunca**: la app
   aparta lo del primero y empieza de cero, pero el paso por Bluetooth con una
   segunda cuenta está por ver.
 - **Lleva dos binarios de terceros descargados aparte**, sin modificar y
@@ -664,7 +666,7 @@ Abre Muse en el móvil, en la web o en el chat de la app, y el PC se conecta sol
 | ![Permisos: el perfil, y bloquear, preguntar o permitir para cada tipo de acción](media/capturas/02-permisos.png) | ![Inicio con el tema claro](media/capturas/12b-inicio-claro.png) |
 | ![Actividad](media/capturas/01-actividad.png) | ![Proyectos](media/capturas/04-proyectos.png) |
 | ![Vigilancia](media/capturas/05-vigilancia.png) | ![Presencia y encargos](media/capturas/06-vigilancia-presencia-encargos.png) |
-| ![Terminales: las terminales que Muse dejó abiertas](media/capturas/03-permisos-chat-terminales.png) | ![Configuración](media/capturas/07-configuracion.png) |
+| ![En marcha: los comandos y las terminales de Muse](media/capturas/03-en-marcha.png) | ![Configuración](media/capturas/07-configuracion.png) |
 | ![Una terminal que Muse tiene abierta](media/capturas/11-terminal.png) | ![Muse pide ver la pantalla](media/capturas/10-permiso-ver-pantalla.png) |
 
 Todas las capturas y el vídeo salen de una copia de demostración con datos

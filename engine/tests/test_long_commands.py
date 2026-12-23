@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import musewin  # noqa: E402,F401
 from musegadget.identity import Identity  # noqa: E402
-from musewin import elevated, long_commands, long_output, notices, pause, permissions as modes, service_win  # noqa: E402
+from musewin import elevated, long_commands, long_output, notices, pause, permissions as modes, service_win, sessions  # noqa: E402
 from musewin.approvals import ActivityLog, Approver, Decision  # noqa: E402
 from musewin.executor_win import WindowsExecutor, kill_tree  # noqa: E402
 from musewin.permissions import Permissions  # noqa: E402
@@ -224,6 +224,96 @@ class BackgroundTest(Case):
         self.assertEqual(self.jobs.unsaid(), [])
 
 
+class OwnerTest(Case):
+    """Lo que el dueño ve en la app y su botón de parar."""
+
+    def seen(self, job_id: str) -> dict:
+        return next(one for one in self.jobs.for_owner() if one["id"] == job_id)
+
+    def test_he_sees_how_it_goes_and_how_it_ended(self) -> None:
+        long = self.started()
+        now = self.seen(long["job"])
+        self.assertEqual((now["state"], now["kind"], now["command"], now["stopping"]),
+                         ("running", "system.run", long["command"], False))
+        self.assertIn("empieza", now["last"])
+        self.assertNotIn("exit_code", now)
+        long["gate"].touch()
+        self.ended(long["job"])
+        after = self.seen(long["job"])
+        self.assertEqual((after["state"], after["exit_code"], after["timed_out"]), ("finished", 3, False))
+        self.assertEqual(after["last"].split(), ["empieza", "fin"])
+        self.assertEqual([job.id for job in self.jobs.unsaid()], [long["job"]])     # mirarlo él no es que Muse lo sepa
+
+    def test_he_stops_one_and_the_others_go_on(self) -> None:
+        first, second = self.started("one"), self.started("two")
+        with self.assertLogs("musewin", "INFO") as logged:
+            self.assertTrue(self.jobs.stop_by_owner(first["job"]))
+            self.ended(first["job"])
+        self.assertNotIn("empieza", "".join(logged.output))
+        self.assertEqual(self.seen(first["job"])["state"], "stopped_by_owner")
+        self.assertEqual(self.seen(second["job"])["state"], "running")
+        self.assertEqual([one["id"] for one in self.jobs.for_owner()], [second["job"], first["job"]])
+        # Muse se entera de que fue él y de que no debe repetirlo.
+        job, = self.jobs.unsaid()
+        self.assertEqual(self.jobs.fact(job).key, "job_stopped")
+        self.assertIn("unless they ask", self.job(first["job"])["note"])
+        self.assertFalse(self.jobs.stop_by_owner(first["job"]))
+        self.assertFalse(self.jobs.stop_by_owner("j-nada"))
+        self.assertFalse(self.jobs.stop_by_owner(None))
+
+    def test_he_stops_an_administrator_one(self) -> None:
+        def run(_command, _cwd, _limit, _shell, *, stoppable, unwanted):
+            end = time.monotonic() + 20
+            while not unwanted() and time.monotonic() < end:
+                time.sleep(0.02)
+            raise elevated.Failed(elevated.STOPPED)
+
+        with mock.patch.object(elevated, "run", run):
+            long = self.executor.run("system.admin", {"command": "x"})["payload"]
+            self.assertTrue(self.jobs.stop_by_owner(long["job"]))
+            self.ended(long["job"])
+        seen = self.seen(long["job"])
+        self.assertEqual(seen["state"], "stopped_by_owner")
+        self.assertIn("the owner stopped", seen["last"])
+        self.assertEqual(len(self.jobs.unsaid()), 1)
+
+    def test_the_app_is_told_only_when_something_changes(self) -> None:
+        long = self.started()
+        sent: list[dict] = []
+
+        async def main() -> None:
+            task = asyncio.ensure_future(service_win.watch_jobs(sent.append, self.jobs, poll_s=0.05))
+            await asyncio.sleep(1.3)        # el reloj avanza, pero nada más
+            still = len(sent)
+            self.jobs.stop_by_owner(long["job"])
+            end = time.monotonic() + 15
+            while sent[-1]["jobs"][0]["state"] == "running" and time.monotonic() < end:
+                await asyncio.sleep(0.05)
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
+            self.assertEqual(still, 1)
+
+        asyncio.run(main())
+        self.assertEqual(sent[-1]["event"], "jobs")
+        self.assertEqual(sent[-1]["jobs"][0]["state"], "stopped_by_owner")
+
+
+class SessionWaitTest(unittest.TestCase):
+    """Una terminal tampoco se espera mirando: lo largo lo avisa el PC."""
+
+    def test_a_wait_ends_before_the_command_that_carries_it_goes_to_the_background(self) -> None:
+        self.assertLess(sessions.MAX_WAIT_S, long_commands.HAND_OVER_S)
+        self.assertEqual(sessions._seconds({"wait": "300"}, 15), sessions.MAX_WAIT_S)
+        self.assertIn(f"{sessions.MAX_WAIT_S} at most", sessions.USAGE)
+
+    def test_a_busy_one_says_how_to_be_told(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            state = sessions.State(Path(folder))
+            state.name, state.kind = "web", "busy"
+            self.assertIn("muse-watch session web", state.line())
+            self.assertNotIn("-Wait", state.line())
+
+
 class LimitsTest(unittest.TestCase):
     """Sin procesos: cuántos caben y cuántos se recuerdan."""
 
@@ -369,6 +459,9 @@ class WordsTest(unittest.TestCase):
         english = notices.for_job("en", "MI-PC", notices.Fact("x", "job_late", took=3600), "j-12ab34")
         self.assertIn("was stopped at its time limit, after 60 minutes.", english)
         self.assertIn("Do not run it again", english)
+        stopped = notices.for_job("es", "MI-PC", notices.Fact("x", "job_stopped", took=145), "j-12ab34")
+        self.assertIn("el dueño paró desde la app un comando largo de Muse, tras 2 minutos", stopped)
+        self.assertIn("salvo que el dueño te lo pida", stopped)
 
 
 if __name__ == "__main__":

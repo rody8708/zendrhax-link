@@ -850,6 +850,7 @@ class WindowsExecutor(base.Executor):
 
     def _admin_run(self, command: str, cwd: str, timeout_s: float, job) -> dict:
         started = time.monotonic()
+        self._turn.job = job            # para que ``_elevate`` sepa si el dueño lo paró
         try:
             result = self._elevate(_ENCODING + "\n" + command, cwd, timeout_s)
         except elevated.Declined:
@@ -857,6 +858,8 @@ class WindowsExecutor(base.Executor):
                          "do not retry it, ask them first")
         except elevated.Failed as exc:
             if job is not None and str(exc) == elevated.STOPPED:
+                if job.by_owner:
+                    return error(elevated.STOPPED_BY_OWNER)
                 job.cut = True
             return error(str(exc))
         return ok({
@@ -1525,7 +1528,9 @@ class WindowsExecutor(base.Executor):
         return screen_text.page(window, wait, self._desktop(), run)
 
     def _elevate(self, command: str, cwd: str, timeout_s: float) -> dict:
-        return elevated.run(command, cwd, timeout_s, self.shell, stoppable=True)
+        job = getattr(self._turn, "job", None)
+        return elevated.run(command, cwd, timeout_s, self.shell, stoppable=True,
+                            unwanted=lambda: job is not None and job.by_owner)
 
     def _run_child(self, argv: list, cwd: str, timeout_s: float, stdin: bytes | None = None,
                    sinks: tuple | None = None, isolated: bool = False, job=None) -> tuple[bytes, bytes, int, bool]:

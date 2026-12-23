@@ -12,6 +12,9 @@ segundo plano. Cuando termina, el PC se lo escribe a Muse en el chat
 y en el chat pasaría por palabras del dueño: eso lo lee con ``system.job``, que
 también dice cómo va mientras dura y lo para si Muse lo pide.
 
+El dueño los ve en la app, en la página «En marcha» (``for_owner``), y puede parar
+uno sin pausar a Muse (``stop_by_owner``): a Muse se le dice que fue él.
+
 Todo vive en memoria y lo que vive el motor: al cerrar la app, el comando se
 corta. La pausa del dueño lo corta igual que a los demás.
 """
@@ -42,6 +45,7 @@ KEEP_ENDED = 20             # los terminados que se recuerdan, con lo que devolv
 KEEP_UNSENT_S = 24 * 3600
 TAIL_CHARS = 4000           # lo último que escribió, mientras sigue en marcha
 SHOWN_COMMAND_CHARS = 160
+OWNER_COMMAND_CHARS = 4000  # al dueño se le enseña entero, salvo que sea enorme
 
 RUNNING, FINISHED, STOPPED, PAUSED = "running", "finished", "stopped_by_you", "stopped_by_owner"
 
@@ -75,13 +79,14 @@ class Job:
     ended: float | None = None
     cut: bool = False                   # lo cortó la pausa del dueño
     stopped: bool = False               # lo paró Muse
+    by_owner: bool = False              # lo paró el dueño desde la app, sin pausar a Muse
     told: bool = False                  # Muse ya sabe cómo acabó
     done: threading.Event = field(default_factory=threading.Event)
 
     def state(self) -> str:
         if not self.done.is_set():
             return RUNNING
-        return PAUSED if self.cut else STOPPED if self.stopped else FINISHED
+        return PAUSED if self.cut or self.by_owner else STOPPED if self.stopped else FINISHED
 
 
 def _same(command: str) -> str:
@@ -90,6 +95,11 @@ def _same(command: str) -> str:
 
 def _folder(cwd: object) -> str:
     return os.path.normcase(os.path.normpath(str(cwd))) if cwd else ""
+
+
+def _last(*texts: object) -> str:
+    """El final de lo que escribió, lo normal y después los errores, en lo que cabe en la app."""
+    return "\n".join(text.strip("\r\n") for text in texts if isinstance(text, str) and text.strip())[-TAIL_CHARS:]
 
 
 class Jobs:
@@ -239,6 +249,8 @@ class Jobs:
         if job.cut:
             answer["note"] = ("The owner paused you and that stopped it half way. Do not run it again unless they "
                               "ask for it.")
+        elif job.by_owner:
+            answer["note"] = "The owner stopped it from the app. Do not run it again unless they ask for it."
         return ok(answer)
 
     def listing(self) -> list[dict]:
@@ -247,6 +259,44 @@ class Jobs:
         return [{"job": job.id, "state": job.state(),
                  "running_s": round((job.ended if job.ended is not None else self._clock()) - job.started),
                  "command": " ".join(job.command.split())[:SHOWN_COMMAND_CHARS]} for job in jobs]
+
+    # ------------------------------------------------------------ lo que ve el dueño en la app
+
+    def for_owner(self) -> list[dict]:
+        """Los comandos en segundo plano para la app: el más reciente primero, con lo último que escribieron."""
+        with self._lock:
+            jobs = list(self._jobs)
+        return [self._shown(job) for job in reversed(jobs)]
+
+    def _shown(self, job: Job) -> dict:
+        ended = job.done.is_set()
+        shown = {"id": job.id, "kind": job.kind, "state": job.state(), "command": job.command[:OWNER_COMMAND_CHARS],
+                 "cwd": str(job.cwd or ""), "stopping": job.by_owner and not ended,
+                 "running_s": round((job.ended if ended else self._clock()) - job.started)}
+        if not ended:
+            shown["last"] = _last(*(stream.peek(TAIL_CHARS)[0] for stream in job.streams or ()))
+            return shown
+        shown["ended_s_ago"] = round(self._clock() - job.ended)
+        payload = job.result.get("payload") if job.result.get("ok") else None
+        if isinstance(payload, dict):
+            shown["exit_code"], shown["timed_out"] = payload.get("exit_code"), bool(payload.get("timed_out"))
+            shown["last"] = _last(payload.get("stdout"), payload.get("stderr"))
+        else:
+            shown["last"] = _last(job.result.get("error"))
+        return shown
+
+    def stop_by_owner(self, job_id: object) -> bool:
+        """El dueño para uno desde la app. True si seguía en marcha y se le ha pedido parar."""
+        with self._lock:
+            job = next((one for one in self._jobs if one.id == job_id), None)
+            if job is None or job.done.is_set():
+                return False
+            job.by_owner = True         # a uno de administrador se lo dice quien habla con él (``elevated``)
+            proc = job.proc
+        log.info("background command %s: stopped by the owner", job.id)
+        if proc is not None:
+            self._stop(proc)
+        return True
 
     def kind(self, params: object) -> str:
         """Con qué permiso se lanzó ese comando: el mismo que hace falta para mirarlo."""
@@ -267,6 +317,9 @@ class Jobs:
     def fact(job: Job) -> notices.Fact:
         payload = job.result.get("payload") if job.result.get("ok") else {}
         took = job.ended - job.started
+        if job.by_owner:
+            return notices.Fact(f"the owner stopped a long command from the app, after {took:.0f} seconds",
+                                "job_stopped", took=took)
         if payload.get("timed_out"):
             return notices.Fact(f"a long command was stopped at its time limit, after {took:.0f} seconds",
                                 "job_late", took=took)

@@ -325,10 +325,6 @@ public sealed class AllowRule
 /// <summary>Una terminal o sesión que Muse tiene abierta en el PC (muse-session).</summary>
 public sealed class MuseSession
 {
-    public string ViewLabel => Loc.T("Ver");
-
-    public string CloseLabel => Loc.T("Cerrar");
-
     public string Name { get; init; } = "";
 
     /// <summary>"terminal", "session" o "job".</summary>
@@ -352,7 +348,7 @@ public sealed class MuseSession
         {
             var where = Cwd.Length > 0 ? Loc.T("En {0}", Cwd) : "";
             var what = Last.Length == 0 ? "" : Busy ? Loc.T("Ejecutando: {0}", Last) : Loc.T("Lo último: {0}", Last);
-            return where.Length > 0 && what.Length > 0 ? where + " · " + what : where + what;
+            return where.Length > 0 && what.Length > 0 ? what + " · " + where : where + what;     // qué hace, antes que dónde
         }
     }
 }
@@ -706,6 +702,10 @@ public sealed class EngineClient
     /// <summary>La respuesta a «Probar»: id, si arrancó, por qué no, y sus herramientas.</summary>
     public event Action<string, bool, string, IReadOnlyList<McpTool>>? McpTested;
     public ObservableCollection<MuseSession> Sessions { get; } = new();
+
+    /// <summary>Los comandos que siguen en segundo plano y los que acabaron hace poco; el más reciente primero.</summary>
+    public IReadOnlyList<BackgroundJob> Jobs { get; private set; } = [];
+    public event Action? JobsChanged;
 
     /// <summary>La respuesta a <see cref="RequestSessionScreen"/>.</summary>
     public event Action<SessionScreen>? SessionScreenArrived;
@@ -1287,6 +1287,8 @@ public sealed class EngineClient
         _restartPending = false;
         Pairing = new();
         PairingChanged?.Invoke();
+        Jobs = [];          // viven lo que el motor: con él se cortaron
+        JobsChanged?.Invoke();
         ScreenInUse = false;
         ScreenUseChanged?.Invoke();
         Mark = null;
@@ -1604,6 +1606,32 @@ public sealed class EngineClient
                             });
                         }
                     }
+                    break;
+                case "jobs":
+                    var jobs = new List<BackgroundJob>();
+                    if (message.TryGetProperty("jobs", out var listed) && listed.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var job in listed.EnumerateArray())
+                        {
+                            jobs.Add(new BackgroundJob
+                            {
+                                Id = ActivityEntry.Text(job, "id"),
+                                Kind = ActivityEntry.Text(job, "kind"),
+                                State = ActivityEntry.Text(job, "state"),
+                                Command = ActivityEntry.Text(job, "command"),
+                                Folder = ActivityEntry.Text(job, "cwd"),
+                                Last = ActivityEntry.Text(job, "last"),
+                                Stopping = Flag(job, "stopping"),
+                                TimedOut = Flag(job, "timed_out"),
+                                ExitCode = job.TryGetProperty("exit_code", out var exited) && exited.ValueKind == JsonValueKind.Number ? exited.GetInt32() : null,
+                                Took = TimeSpan.FromSeconds(Number(job, "running_s")),
+                                EndedAgo = TimeSpan.FromSeconds(Number(job, "ended_s_ago")),
+                                Told = DateTimeOffset.UtcNow,
+                            });
+                        }
+                    }
+                    Jobs = jobs;
+                    JobsChanged?.Invoke();
                     break;
                 case "session_screen":
                     var lines = message.TryGetProperty("lines", out var rows) && rows.ValueKind == JsonValueKind.Array
@@ -1935,6 +1963,9 @@ public sealed class EngineClient
 
     /// <summary>El dueño escribe en una sesión de Muse. El motor no lo guarda en ningún registro.</summary>
     public void TypeInSession(string name, string text, bool enter) => Send(new { op = "session_type", name, text, enter });
+
+    /// <summary>Para un comando que sigue en segundo plano, sin pausar a Muse.</summary>
+    public void StopJob(string id) => Send(new { op = "job_stop", id });
 
     public void StopSession(string name) => Send(new { op = "session_stop", name });
 

@@ -504,7 +504,8 @@ first.
   did not close the app. If
   you choose so, pausing also closes the terminals Muse left open. A long
   command still going in the background is always stopped, and also if you
-  close the app.
+  close the app. Running commands and terminals can be seen, and stopped one by
+  one, on the "Running" page.
 - If you set mouse and keyboard to "Block" or "Ask" while Muse is in the
   middle of an order with several steps, the order stops before the next
   step.
@@ -540,10 +541,11 @@ So you know what you are installing:
   only" mode, and Muse looking at pictures and PDFs on disk (seen once with a
   real Muse; the rest, with test files).
 - **New and not tested with a real Muse:** "No questions for a while",
-  reading Word, Excel, PowerPoint and PDF documents, "Show to Muse", a
-  long command going on by itself with the PC telling Muse when it ends, and
+  reading Word, Excel, PowerPoint and PDF documents, "Show to Muse", and
   having more than one Muse on the PC. They were tested with stand-ins and
-  test documents. **Pairing a second Muse has never been tested**: the app
+  test documents. A long command going on by itself with the PC telling Muse
+  when it ends was seen once with a real Muse: the message arrived, but Muse
+  spent a turn waiting; the fix for that is untested. **Pairing a second Muse has never been tested**: the app
   sets the first one's data aside and starts from scratch, but the Bluetooth
   step with a second account remains to be seen.
 - **It ships two third-party binaries downloaded separately**, unmodified and
@@ -670,7 +672,7 @@ itself.
 | ![Permissions: profile, and block, ask or allow for each kind of action](media/screenshots/02-permissions.png) | ![Home in the light theme](media/screenshots/12b-home-light.png) |
 | ![Activity](media/screenshots/01-activity.png) | ![Projects](media/screenshots/04-projects.png) |
 | ![Monitoring](media/screenshots/05-monitoring.png) | ![Presence and watches](media/screenshots/06-monitoring-presence-watches.png) |
-| ![Terminals: the terminals Muse left open](media/screenshots/03-permissions-chat-terminals.png) | ![Settings](media/screenshots/07-settings.png) |
+| ![Running: Muse's commands and terminals](media/screenshots/03-running.png) | ![Settings](media/screenshots/07-settings.png) |
 | ![A terminal Muse has open](media/screenshots/11-terminal.png) | ![Muse asks to see the screen](media/screenshots/10-ask-see-screen.png) |
 
 All screenshots and the video come from a demo copy with made-up data. More

@@ -1230,7 +1230,9 @@ lista corta de combinaciones con dos teclas de control: abrir el chat rápido
 ### Rutinas (`Routines.cs`, `RoutinesView.xaml`)
 
 Encargos del dueño guardados con nombre: hasta 30, de 4000 caracteres, con una
-hora «HH:mm» opcional.
+hora «HH:mm» opcional. La página las lista en una fila cada una (nombre, cuándo sale
+y si la última no llegó); el texto y los pasos se ven al tocarla. Las que cambiaron
+por fuera van primero y siempre abiertas.
 
 - Están en `routines.json`, en la carpeta de datos de la app. Los comandos de
   archivos de Muse rechazan esa carpeta y un comando que la nombre se pregunta
@@ -1830,6 +1832,13 @@ le espera. Caben 8 a la vez; con más, el siguiente se espera entero, como antes
   dueño. Al cerrar el motor también se corta. Mientras dura, el PC no se suspende.
 - **Con «Avisar a Muse de lo que pasa en el PC» apagado** sigue igual en segundo plano, pero se le
   dice a Muse que no habrá aviso y que pregunte él.
+- **Dentro de una terminal** el fallo volvía: con el Muse del autor (23-12-2026), un
+  comando de 150 segundos se lanzó una sola vez, pasó a segundo plano y el aviso
+  llegó, pero Muse lo hizo con `muse-session … -Wait 100` y después gastó otra orden
+  en esperar un minuto más. Desde entonces `-Wait` tiene un tope de 75 segundos
+  (`sessions.MAX_WAIT_S`) y la guía, la ayuda y el propio mensaje de «sigue en
+  marcha» le dicen que deje un `muse-watch session` y cierre el turno. **Este
+  cambio está sin probar con un Muse de verdad.**
 - **En una rutina de pasos** no se aplica: cada paso espera su resultado, con los
   límites de siempre (`WindowsExecutor.to_the_end`). Las herramientas MCP que
   tardan tampoco pasan a segundo plano.
@@ -2246,8 +2255,8 @@ el menú del icono junto al reloj ("Pausar a Muse" / "Reanudar a Muse").
   páginas, y el estado de la cabecera y del icono dice "En pausa".
 
 - Las terminales de `muse-session` que Muse dejó abiertas: de fábrica la pausa
-  no las toca (no es Muse actuando) y se cierran a mano en Permisos ›
-  Terminales. Con el interruptor "Cerrarlas al pausar a Muse" de esa pestaña
+  no las toca (no es Muse actuando) y se cierran a mano en la
+  página «En marcha». Con el interruptor "Cerrarlas al pausar a Muse" de esa página
   (`pause.terminals`, apagado de fábrica), la pausa las cierra también, con lo
   que corra dentro: se les pide a todas que cierren, se espera 3 s una sola
   vez y a la que siga abierta se le mata el árbol de procesos
@@ -2279,12 +2288,28 @@ se busque en su sitio y no en una lista larga:
 | Apps excluidas | Las apps que Muse no puede tocar y los gestores de contraseñas |
 | Carpetas cerradas (n) | Las carpetas personales, las del sistema y las que elija el dueño (`folder_lock.py`) |
 | Modo aislado | El interruptor `lock.isolated`, lo que cierra y lo que no (`isolation.py`), y su nivel estricto `lock.container`, con el aviso si este Windows no tiene el contenedor (`container.py`) |
-| Terminales (n) | Las terminales que Muse dejó abiertas: verlas, escribir en ellas o cerrarlas. También tiene su entrada en el menú |
 | Ya aceptado (n) | Lo que se marcó con «No volver a preguntarme por esto mismo», para quitarlo |
 
-Las dos últimas dicen en su nombre cuántas cosas hay, para no tener que entrar
-a mirar. Con la ventana estrecha, la fila de pestañas se desliza de lado (rueda
+«Carpetas cerradas» y «Ya aceptado» dicen en su nombre cuántas cosas hay, para no
+tener que entrar a mirar. Las terminales no están aquí: no llevan permiso y tienen
+su sitio en «En marcha». Con la ventana estrecha, la fila de pestañas se desliza de lado (rueda
 del ratón o arrastre) y la elegida se pone a la vista.
+
+### La página «En marcha» (`RunningView.xaml`, `BackgroundJob.cs`)
+
+Lo que Muse tiene funcionando sin que se vea una ventana. El menú dice cuántas
+cosas hay.
+
+- **Comandos en segundo plano** (los que pasaron de 90 segundos): qué es, cuánto
+  lleva y si va como administrador. Al tocar uno se ve el comando entero, la
+  carpeta y lo último que escribió. «Parar» pide confirmación y corta también los
+  de administrador. Los que terminaron quedan detrás de un enlace.
+- **Terminales:** ver, escribir o cerrar, y el interruptor «Cerrarlas al pausar».
+- El motor manda el evento `jobs` solo cuando cambia algo que no sea el reloj; los
+  segundos los cuenta la app. «Parar» es la orden `job_stop`, del dueño: Muse
+  recibe después un aviso que dice que lo paró él y que no lo repita.
+
+Las filas son `Controls/FoldRow`, el mismo listado que usa la página Rutinas.
 
 La ventana de la app no se deja encoger por debajo de 560 × 760 (píxeles
 independientes de la escala; `Win32.KeepAtLeast`, con el tamaño mínimo del
@@ -2822,8 +2847,7 @@ dentro de una pseudoconsola de Windows (ConPTY, Windows 10 1809 o posterior):
   guarda qué texto está resaltado (vídeo inverso o color de fondo), que es
   como un menú marca la opción elegida; va debajo de la pantalla como
   `highlighted: line 3 "Guardar"`. No hay ratón: se maneja con teclas.
-- **El dueño la ve desde la app:** Permisos › "Terminales que Muse tiene
-  abiertas" lista las sesiones (el motor manda el evento `sessions` cuando
+- **El dueño la ve desde la app:** la página «En marcha» lista las sesiones (el motor manda el evento `sessions` cuando
   cambian) con "Ver" y "Cerrar". "Ver" abre `TerminalWindow`: la misma
   pantalla que lee Muse, refrescada cada 0,7 s (`session_screen`), una caja
   para escribir (`session_type`), "Parar (Ctrl+C)" y cerrar (`session_stop`).

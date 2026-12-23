@@ -446,7 +446,9 @@ because the answer was slow: it would be done twice, and the same command is ref
 `system.job` with that `id` says how it goes (state, last lines) or, once it ended, all it returned;
 with `stop` true it stops it. It can last an hour, and it ends if the app closes or the owner pauses
 this PC.
-`system.run` starts a new PowerShell each time. For work in several steps, longer jobs, or a
+One long command alone does not need a session, and a session is not for waiting: do not chain `-Wait`.
+If what runs in a session is long, leave `muse-watch session <name> '<note>'` and end your turn.
+`system.run` starts a new PowerShell each time. For work in several steps, a server that stays on, or a
 program that asks questions, use `muse-session` inside it: a terminal that stays open and
 keeps its folder, variables and running programs. `muse-session help` shows every action:
 start, send, read, run (a background job), keys and -Tty (a real terminal for full-screen
