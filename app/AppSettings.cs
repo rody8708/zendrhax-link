@@ -25,81 +25,42 @@ public static class AppSettings
     /// <summary>Lo que Windows ejecuta al iniciar sesión: la app, directa a la bandeja.</summary>
     private static string StartupCommand => $"\"{Environment.ProcessPath}\" --tray";
 
+    private static SettingsFile _file = null!;
+
+    /// <summary>El archivo de ajustes venía estropeado o no se dejó leer: algunos han vuelto a lo de fábrica.</summary>
+    public static bool Recovered { get; private set; }
+
+    /// <summary>Lo último que se cambió no se pudo guardar: vale solo hasta cerrar la app.</summary>
+    public static bool Unsaved => _file.Unsaved;
+
+    /// <summary>Un cambio se quedó sin guardar, o por fin se guardó.</summary>
+    public static event Action? SavedChanged;
+
     public static void Load()
     {
-        try
-        {
-            using var document = JsonDocument.Parse(System.IO.File.ReadAllText(File));
-            var saved = document.RootElement;
-            if (saved.TryGetProperty("keep_in_tray", out var keep) &&
-                keep.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            {
-                _keepInTray = keep.GetBoolean();
-            }
-            if (saved.TryGetProperty("notify_messages", out var notify) &&
-                notify.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            {
-                _notifyMessages = notify.GetBoolean();
-            }
-            if (saved.TryGetProperty("theme", out var theme) && theme.ValueKind == JsonValueKind.String &&
-                theme.GetString() is "light" or "dark")
-            {
-                _theme = theme.GetString()!;
-            }
-            if (saved.TryGetProperty("language", out var language) &&
-                language.GetString() is Loc.Spanish or Loc.English)
-            {
-                _language = language.GetString()!;
-            }
-            if (saved.TryGetProperty("check_updates", out var updates) &&
-                updates.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            {
-                _checkUpdates = updates.GetBoolean();
-            }
-            if (saved.TryGetProperty("notified_version", out var notified) &&
-                notified.ValueKind is JsonValueKind.String)
-            {
-                _notifiedVersion = notified.GetString()!;
-            }
-            if (saved.TryGetProperty("mascot", out var mascot) && mascot.ValueKind is JsonValueKind.True or JsonValueKind.False)
-            {
-                _mascot = mascot.GetBoolean();
-            }
-            if (saved.TryGetProperty("mascot_size", out var size) && size.ValueKind == JsonValueKind.String &&
-                size.GetString() is "small" or "medium" or "large")
-            {
-                _mascotSize = size.GetString()!;
-            }
-            if (saved.TryGetProperty("mascot_left", out var left) && left.ValueKind == JsonValueKind.Number && left.TryGetInt32(out var x) &&
-                saved.TryGetProperty("mascot_top", out var top) && top.ValueKind == JsonValueKind.Number && top.TryGetInt32(out var y))
-            {
-                (_mascotLeft, _mascotTop) = (x, y);
-            }
-            foreach (var (name, put) in new (string, Action<bool>)[] { ("calls", value => _calls = value),
-                         ("call_headphones", value => _callHeadphones = value), ("call_video", value => _callVideo = value),
-                         ("act_only", value => _actOnly = value) })
-            {
-                if (saved.TryGetProperty(name, out var chosen) && chosen.ValueKind is JsonValueKind.True or JsonValueKind.False)
-                {
-                    put(chosen.GetBoolean());
-                }
-            }
-            foreach (var (name, put) in new (string, Action<string>)[] { ("quick_key", value => _quickKey = value),
-                         ("snip_key", value => _snipKey = value), ("voice_key", value => _voiceKey = value),
-                         ("act_key", value => _actKey = value) })
-            {
-                if (saved.TryGetProperty(name, out var keys) && keys.ValueKind == JsonValueKind.String
-                    && (keys.GetString() is "" || HotKeys.Parse(keys.GetString()) is not null))
-                {
-                    put(keys.GetString()!);
-                }
-            }
-        }
-        catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException)
-        {
-        }
-        // Si la app se movió de carpeta, el inicio con Windows debe apuntar a la nueva.
-        if (StartWithWindows && !string.Equals(ReadStartup(), StartupCommand, StringComparison.OrdinalIgnoreCase))
+        var saved = _file = SettingsFile.Open(File, Paths.LogAppError);
+        _keepInTray = saved.Flag("keep_in_tray", _keepInTray);
+        _theme = saved.Text("theme", _theme, value => value is "light" or "dark");
+        _language = saved.Text("language", _language, value => value is Loc.Spanish or Loc.English);
+        _checkUpdates = saved.Flag("check_updates", _checkUpdates);
+        _notifiedVersion = saved.Text("notified_version", _notifiedVersion, _ => true);
+        _mascot = saved.Flag("mascot", _mascot);
+        _mascotSize = saved.Text("mascot_size", _mascotSize, value => value is "small" or "medium" or "large");
+        if (saved.Number("mascot_left") is { } left && saved.Number("mascot_top") is { } top) (_mascotLeft, _mascotTop) = (left, top);
+        _calls = saved.Flag("calls", _calls);
+        _callHeadphones = saved.Flag("call_headphones", _callHeadphones);
+        _callVideo = saved.Flag("call_video", _callVideo);
+        _actOnly = saved.Flag("act_only", _actOnly);
+        static bool Keys(string value) => value.Length == 0 || HotKeys.Parse(value) is not null;
+        _quickKey = saved.Text("quick_key", _quickKey, Keys);
+        _snipKey = saved.Text("snip_key", _snipKey, Keys);
+        _voiceKey = saved.Text("voice_key", _voiceKey, Keys);
+        _actKey = saved.Text("act_key", _actKey, Keys);
+        // El último, cuando ya se sabe si el archivo venía mal: enseñan lo que Muse escribe, y el dueño pudo apagarlos.
+        _notifyMessages = saved.Flag("notify_messages", _notifyMessages, damaged: false);
+        Recovered = saved.State is SettingsFile.Condition.Damaged or SettingsFile.Condition.Unreadable;
+        // Si la app se movió de carpeta, el inicio con Windows debe apuntar a la nueva. Una copia de prueba no lo toca.
+        if (!Paths.IsSeparateCopy && StartWithWindows && !string.Equals(ReadStartup(), StartupCommand, StringComparison.OrdinalIgnoreCase))
         {
             StartWithWindows = true;
         }
@@ -332,25 +293,21 @@ public static class AppSettings
         }
     }
 
-    private static void Save()
+    /// <summary>Guarda todo lo de ahora; también sirve para volver a intentar lo que no se pudo guardar.</summary>
+    public static bool Save()
     {
-        try
+        var before = _file.Unsaved;
+        var done = _file.Save(JsonSerializer.Serialize(new
         {
-            System.IO.File.WriteAllText(File, JsonSerializer.Serialize(new
-            {
-                keep_in_tray = _keepInTray, notify_messages = _notifyMessages, language = _language, theme = _theme,
-                check_updates = _checkUpdates, notified_version = _notifiedVersion,
-                mascot = _mascot, mascot_size = _mascotSize, mascot_left = _mascotLeft, mascot_top = _mascotTop,
-                quick_key = _quickKey, snip_key = _snipKey, voice_key = _voiceKey, act_key = _actKey,
-                calls = _calls, call_headphones = _callHeadphones, call_video = _callVideo, act_only = _actOnly,
-            }));
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            Paths.LogAppError(error);
-        }
+            keep_in_tray = _keepInTray, notify_messages = _notifyMessages, language = _language, theme = _theme,
+            check_updates = _checkUpdates, notified_version = _notifiedVersion,
+            mascot = _mascot, mascot_size = _mascotSize, mascot_left = _mascotLeft, mascot_top = _mascotTop,
+            quick_key = _quickKey, snip_key = _snipKey, voice_key = _voiceKey, act_key = _actKey,
+            calls = _calls, call_headphones = _callHeadphones, call_video = _callVideo, act_only = _actOnly,
+        }));
+        if (before == done) SavedChanged?.Invoke();
+        return done;
     }
-
     /// <summary>Solo para este usuario de Windows; no necesita permisos de administrador.</summary>
     public static bool StartWithWindows
     {

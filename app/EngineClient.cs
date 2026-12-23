@@ -769,14 +769,30 @@ public sealed class EngineClient
     public bool Paused { get; private set; }
     public event Action? PauseChanged;
 
-    /// <summary>Hasta cuándo no se pregunta lo que el dueño normalmente pregunta (<see cref="FreeWhile"/>); null si no hay rato abierto.</summary>
-    public DateTime? FreeUntil { get; private set; }
+    private FreeWhile.Open? _free;
+    private long _freeHeard;
+
+    /// <summary>El reloj de lo que queda: no cambia con la hora de Windows y sigue contando con el PC suspendido.</summary>
+    internal Func<long> Ticks { get; init; } = () => Environment.TickCount64;
+
+    /// <summary>
+    /// Hay un rato «sin preguntar» (<see cref="FreeWhile"/>) abierto, o no está claro que se haya cerrado. Lo cierra
+    /// solo el motor: mientras no lo diga, se enseña abierto y se puede acabar.
+    /// </summary>
+    public bool FreeNow => _free is not null;
+
+    /// <summary>Se entendió lo que dijo el motor.</summary>
+    public bool FreeSure => _free?.Sure != false;
+
+    /// <summary>Lo que le queda; cero si se está acabando o no se sabe.</summary>
+    public TimeSpan FreeLeft => _free is { Sure: true } free && free.Left - TimeSpan.FromMilliseconds(Ticks() - _freeHeard) is var left && left > TimeSpan.Zero
+        ? left : TimeSpan.Zero;
+
+    /// <summary>El instante en que se vuelve a preguntar; null si no hay rato abierto o no se sabe.</summary>
+    public DateTimeOffset? FreeUntil => FreeLeft > TimeSpan.Zero ? DateTimeOffset.UtcNow + FreeLeft : null;
 
     /// <summary>Lo que ese rato deja sin preguntar.</summary>
-    public IReadOnlyList<string> FreeKinds { get; private set; } = [];
-
-    /// <summary>El rato sigue abierto: la app no se fía solo de que el motor avise del final.</summary>
-    public bool FreeNow => FreeUntil is { } until && until > DateTime.Now;
+    public IReadOnlyList<string> FreeKinds => _free?.Kinds ?? [];
 
     public event Action? FreeChanged;
 
@@ -1262,7 +1278,7 @@ public sealed class EngineClient
         Permissions.Clear();
         PermissionsChanged?.Invoke();
         // El rato «sin preguntar» vive en el motor: sin él, se acabó.
-        (FreeUntil, FreeKinds) = (null, []);
+        _free = null;
         FreeChanged?.Invoke();
         Profiles.Clear();
         Profile = "";
@@ -1537,7 +1553,7 @@ public sealed class EngineClient
                     PermissionsChanged?.Invoke();
                     break;
                 case "free":
-                    (FreeUntil, FreeKinds) = FreeWhile.Read(message, DateTime.Now);
+                    (_free, _freeHeard) = (FreeWhile.Read(message), Ticks());
                     FreeChanged?.Invoke();
                     break;
                 case "profiles":

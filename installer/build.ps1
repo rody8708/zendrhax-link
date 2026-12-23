@@ -1,5 +1,6 @@
 # Monta el instalador de Zendrhax Link: la app, su motor y un Python propio,
-# todo en un solo .exe. No descarga nada: usa lo que ya hay en este PC.
+# todo en un solo .exe. Usa lo que ya hay en este PC; lo que falte (el .NET que se reparte, Opus, el ejecutor de
+# contenedores) se baja de su sitio oficial, fijado por su versión o su huella.
 #
 #   powershell -ExecutionPolicy Bypass -File installer\build.ps1
 #
@@ -35,7 +36,7 @@ function Copy-Tree($from, $to, [string[]]$skipDirs = @(), [string[]]$skipFiles =
 # Con cambios sin confirmar cuenta el commit que está por venir: así lo que se prueba hoy
 # y lo que se confirme después llevan el mismo número. Sin git queda la del proyecto.
 [xml]$project = Get-Content (Join-Path $root 'app\ZendrhaxLink.csproj')
-$version = @($project.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ })[0]
+$version = "$($project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText)".Trim()
 if (-not $version) { throw 'El proyecto de la app no tiene <Version>.' }
 $before = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'     # lo que git escriba por el canal de errores no es un fallo
@@ -57,6 +58,13 @@ $home_line = Get-Content (Join-Path $venv 'pyvenv.cfg') | Where-Object { $_ -mat
 if (-not $home_line) { throw "Falta el entorno del motor en $venv (python -m venv + pip install -r requirements.txt)." }
 $python = ($home_line -replace '^home\s*=\s*', '').Trim()
 if (-not (Test-Path (Join-Path $python 'python.exe'))) { throw "No encuentro Python en $python" }
+# Tiene que ser el de engine\.python-version, con sus parches de seguridad: es el que han pasado las pruebas.
+$pythonWanted = (Get-Content (Join-Path $root 'engine\.python-version') -Raw).Trim()
+$pythonFound = "$(& (Join-Path $python 'python.exe') -I -c 'import platform; print(platform.python_version())')".Trim()
+if ($pythonFound -ne $pythonWanted) {
+    throw "El entorno del motor es de Python $pythonFound y se reparte el $pythonWanted. Ponlo con tools\get_python.py y vuelve a crear engine\.venv con él."
+}
+$pythonDll = 'python{0}{1}.dll' -f ($pythonWanted -split '\.')[0..1]
 
 # Lo que se reparte tiene que ser lo que dice requirements.txt, versión por versión.
 $installed = @{}
@@ -85,17 +93,28 @@ Get-ChildItem $stage -Filter *.pdb -Recurse | Remove-Item -Force
 if (-not (Test-Path (Join-Path $stage 'ZendrhaxLink.pri')) -and -not (Test-Path (Join-Path $stage 'resources.pri'))) {
     throw 'La app publicada no trae sus pantallas (falta ZendrhaxLink.pri).'
 }
+# El .NET que quedó dentro es el que pide el proyecto: en lo que declara la app y en el propio archivo.
+$netWanted = "$($project.SelectSingleNode('/Project/PropertyGroup/ShippedNetVersion').InnerText)".Trim()
+$net = (Get-Content (Join-Path $stage 'ZendrhaxLink.runtimeconfig.json') -Raw | ConvertFrom-Json).runtimeOptions.includedFrameworks
+$netFound = @($net | Where-Object { $_.name -eq 'Microsoft.NETCore.App' } | ForEach-Object { $_.version })[0]
+foreach ($file in 'System.Private.CoreLib.dll', 'hostfxr.dll', 'hostpolicy.dll') {
+    # «10.0.16-servicing.…» o «10.0.16 @Commit: …»: cuenta el número.
+    $inside = ((Get-Item (Join-Path $stage $file)).VersionInfo.ProductVersion -split '[-+ ]')[0]
+    if (-not $netWanted -or $netFound -ne $netWanted -or $inside -ne $netWanted) {
+        throw "La app lleva .NET $netFound ($file $inside) y tiene que llevar $netWanted."
+    }
+}
 
 # --- 2. Python, sin lo que el motor no usa ----------------------------------
 Step "Copiando Python desde $python"
 $py = Join-Path $stage 'python'
 New-Item -ItemType Directory -Force $py | Out-Null
-foreach ($file in 'python.exe', 'python3.dll', 'python313.dll', 'vcruntime140.dll', 'vcruntime140_1.dll', 'LICENSE.txt') {
+foreach ($file in 'python.exe', 'python3.dll', $pythonDll, 'vcruntime140.dll', 'vcruntime140_1.dll', 'LICENSE.txt') {
     $source = Join-Path $python $file
     if (Test-Path $source) { Copy-Item $source $py }
 }
-if (-not (Get-ChildItem $py -Filter 'python3*.dll')) { throw 'No se copió la DLL de Python.' }
-Copy-Tree (Join-Path $python 'DLLs') (Join-Path $py 'DLLs') -skipFiles '_tkinter.pyd', 'tcl*.dll', 'tk*.dll', '*.ico', '*.pdb', '_test*.pyd', '_ctypes_test.pyd'
+if (-not (Test-Path (Join-Path $py $pythonDll))) { throw 'No se copió la DLL de Python.' }
+Copy-Tree (Join-Path $python 'DLLs') (Join-Path $py 'DLLs') -skipFiles '_tkinter.pyd', 'tcl*.dll', 'tk*.dll', 'libtommath.dll', '*.ico', '*.pdb', '_test*.pyd', '_ctypes_test.pyd'
 Copy-Tree (Join-Path $python 'Lib') (Join-Path $py 'Lib') `
     -skipDirs 'site-packages', 'test', 'tkinter', 'idlelib', 'turtledemo', 'ensurepip', 'venv', 'pydoc_data', '__pycache__' `
     -skipFiles '*.pyc'
@@ -150,6 +169,9 @@ Push-Location (Join-Path $stage 'engine')
 try {
     & (Join-Path $py 'python.exe') -B -c $check
     if ($LASTEXITCODE -ne 0) { throw 'El motor empaquetado no arranca.' }
+    $packed = "$(& (Join-Path $py 'python.exe') -B -c 'import platform; print(platform.python_version())')".Trim()
+    if ($packed -ne $pythonWanted) { throw "El paquete lleva Python $packed y tiene que llevar $pythonWanted." }
+    Step "Dentro del paquete: Python $packed y .NET $netFound"
 }
 finally {
     Pop-Location

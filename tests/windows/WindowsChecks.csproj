@@ -28,6 +28,7 @@
     <Compile Include="../../app/Diagnosis.cs" Link="Diagnosis.cs" />
     <Compile Include="../../app/Profiles.cs" Link="Profiles.cs" />
     <Compile Include="../../app/FreeWhile.cs" Link="FreeWhile.cs" />
+    <Compile Include="../../app/SettingsFile.cs" Link="SettingsFile.cs" />
     <Compile Include="../../app/ShowToMuse.cs" Link="ShowToMuse.cs" />
     <Compile Include="../../app/MuseAccounts.cs" Link="MuseAccounts.cs" />
     <Compile Include="../../app/ChatLinks.cs" Link="ChatLinks.cs" />

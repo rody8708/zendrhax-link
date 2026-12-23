@@ -43,10 +43,10 @@ public sealed partial class PermissionsView : UserControl
             FreeBox.Items.Add(new ComboBoxItem { Content = FreeWhile.Length(minutes), Tag = minutes });
         }
         FreeBox.SelectedIndex = 1;
-        // El final lo dice el motor, pero la app no espera a que avise para dejar de enseñarlo abierto.
+        // El final lo dice el motor; aquí solo se pone al día lo que queda.
         _freeClock = DispatcherQueue.CreateTimer();
         _freeClock.Interval = TimeSpan.FromSeconds(5);
-        _freeClock.Tick += (_, _) => { if (_freeShown != _engine.FreeNow) ShowFree(); };
+        _freeClock.Tick += (_, _) => { if (_freeShown != FreeWhile.MinutesLeft(_engine.FreeLeft)) ShowFree(); };
         _freeClock.Start();
         ShowFree();
         engine.ProfilesChanged += ShowProfile;
@@ -116,19 +116,22 @@ public sealed partial class PermissionsView : UserControl
     }
 
     private Microsoft.UI.Dispatching.DispatcherQueueTimer? _freeClock;
-    private bool _freeShown;
+    private int _freeShown;
 
     /// <summary>La tarjeta del rato «sin preguntar»: abierto, hasta cuándo y cómo cerrarlo; cerrado, qué abriría.</summary>
     private void ShowFree()
     {
-        var free = _freeShown = _engine.FreeNow;
+        var free = _engine.FreeNow;
+        _freeShown = FreeWhile.MinutesLeft(_engine.FreeLeft);
         var opens = FreeWhile.WouldOpen(_engine.Permissions);
         FreeBox.Visibility = free ? Visibility.Collapsed : Visibility.Visible;
         FreeButton.Content = free ? Loc.T("Volver a preguntar ya") : Loc.T("Empezar");
         FreeButton.IsEnabled = _engine.CanChangePermissions && (free || (opens.Count > 0 && !_engine.Paused));
         FreeBox.IsEnabled = FreeButton.IsEnabled;
         FreeCard.Description = free
-            ? Loc.T("Abierto hasta las {0}: {1}. Después vuelve a preguntarse solo.", FreeWhile.Hour(_engine.FreeUntil!.Value),
+            ? !_engine.FreeSure ? Loc.T("No está claro si Muse puede actuar ahora sin preguntarte. Para cerrarlo seguro, pulsa «Volver a preguntar ya».")
+            : _engine.FreeUntil is not { } until ? Loc.T("Se está acabando. Si no se cierra solo, pulsa «Volver a preguntar ya».")
+            : Loc.T("Abierto hasta las {0} (queda: {1}). Sin preguntar: {2}. Después vuelve a preguntarse solo.", FreeWhile.Hour(until), FreeWhile.Remaining(_engine.FreeLeft),
                     _engine.FreeKinds.Count > 0 ? string.Join(", ", _engine.FreeKinds.Select(FreeWhile.KindName)) : Loc.T("nada"))
             : _engine.Paused ? Loc.T("Con Muse en pausa no se puede abrir.")
             : opens.Count == 0 ? Loc.T("No tienes nada en «preguntar»: no hay nada que abrir.")
@@ -151,7 +154,7 @@ public sealed partial class PermissionsView : UserControl
             Title = Loc.T("¿Dejar de preguntar durante {0}?", FreeWhile.Length(minutes)),
             Content = new ScrollViewer
             {
-                Content = new TextBlock { Text = FreeWhile.Warning(_engine.Permissions, minutes, DateTime.Now), TextWrapping = TextWrapping.Wrap },
+                Content = new TextBlock { Text = FreeWhile.Warning(_engine.Permissions, minutes, DateTimeOffset.UtcNow), TextWrapping = TextWrapping.Wrap },
             },
             PrimaryButtonText = Loc.T("Empezar"),
             CloseButtonText = Loc.T("Cancelar"),

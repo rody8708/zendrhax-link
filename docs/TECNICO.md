@@ -2301,7 +2301,7 @@ abre para una tarea y lo cierra solo.
   servidores MCP y todas las protecciones (frenos, carpetas, apps excluidas,
   modo aislado) quedan como están.
 - **Dónde vive:** en la memoria del motor (`Permissions._free_until`, con el
-  reloj monótono, para que cambiar la hora del PC no lo alargue). No se
+  reloj monótono, para que cambiar la hora del PC no lo alargue ni lo acorte). No se
   escribe en disco: `as_dict()` sigue devolviendo lo guardado y
   `effective()` lo que rige. Cerrar la app lo acaba.
 - **Cómo acaba:** al pasar el tiempo, cuando el dueño pulsa «Volver a
@@ -2314,9 +2314,18 @@ abre para una tarea y lo cierra solo.
   en pausa no se abre.
 - **Lo que sabe Muse:** `device.help` le dice que es temporal, hasta qué hora,
   y que no pida alargarlo.
-- **Lo que ve el dueño:** la tarjeta de Permisos con la hora a la que acaba y
-  lo que está abierto, y antes de abrirlo un aviso con la lista exacta. No se
-  enseña en la mascota ni en la bandeja.
+- **Lo que ve el dueño:** la tarjeta de Permisos con la hora a la que acaba,
+  cuánto queda y lo que está abierto, y antes de abrirlo un aviso con la lista
+  exacta. No se enseña en la mascota ni en la bandeja.
+- **Motor y app no se contradicen.** El motor manda los segundos que quedan
+  (`left`), no la hora, y la app los descuenta con un reloj que no cambia con
+  la hora de Windows; la hora solo se calcula para enseñarla. Hasta la 0.1.143
+  la app comparaba horas de pared, y en la madrugada en que se atrasa el reloj
+  daba por cerrado un rato que seguía abierto y quitaba el botón de acabarlo
+  (el motor respetaba el plazo). Ahora solo el motor lo da por cerrado: con el
+  tiempo agotado, o si no se entiende lo que dice, la tarjeta lo cuenta y deja
+  «Volver a preguntar ya». El motor mira cada 30 segundos si se acabó, para
+  avisar enseguida cuando el PC vuelve de estar suspendido.
 
 ### Enseñarle un archivo a Muse (`ShowToMuse.cs`)
 
@@ -2856,7 +2865,7 @@ app\bin\x64\Debug\net10.0-windows10.0.22621.0\win-x64\ZendrhaxLink.exe
 | `MainWindow.xaml` | Barra de título, menú lateral y el chat |
 | `Views/` | Las páginas Inicio, Conexión, la guía de vinculación, Actividad, Permisos, Proyectos, Vigilancia y Configuración |
 | `Controls/` | `SettingCard` (una fila de ajustes) y `PermissionCard` (un permiso con su selector) |
-| `AppSettings.cs` | Inicio con Windows, segundo plano, avisos, idioma y actualizaciones |
+| `AppSettings.cs`, `SettingsFile.cs` | Inicio con Windows, segundo plano, avisos, idioma y actualizaciones; cómo se lee y se guarda su archivo |
 | `Updater.cs` | Actualizaciones: consulta la última versión publicada en GitHub, baja su instalador, comprueba su huella y lo ejecuta |
 | `Loc.cs`, `Strings.En.cs` | El idioma: los textos se escriben en español y `Strings.En.cs` los traduce |
 | `Toasts.cs` | Notificaciones de Windows |
@@ -2877,6 +2886,15 @@ app\bin\x64\Debug\net10.0-windows10.0.22621.0\win-x64\ZendrhaxLink.exe
 se añade su traducción en `Strings.En.cs`. `python tools/check_strings.py`
 (en la raíz) avisa de los que falten o sobren.
 
+**Los ajustes de la app (`app-settings.json`).** Cada uno se lee por separado: uno
+con un tipo que no es el suyo vuelve a lo de fábrica y los demás se conservan.
+Un archivo dañado, o que no se deja leer, no impide abrir la app; se dice con un
+aviso, y los avisos con el texto de Muse quedan apagados si no se sabe cómo
+estaban. El archivo dañado se aparta en `app-settings.json.damaged`. Se guarda
+escribiendo aparte y cambiando el archivo de una vez; si no se puede, Configuración
+dice que el cambio vale solo hasta cerrar la app y deja volver a intentarlo, y
+al cerrar se intenta una vez más. Los permisos no están aquí: los guarda el motor.
+
 **Probar sin tocar la instalación.** Con `MUSEWIN_DATA_DIR` la app usa otra
 carpeta de datos (ajustes, sesión del chat, registros) y puede abrirse junto a
 la instalada.
@@ -2887,11 +2905,26 @@ la instalada.
 
 Deja `dist/ZendrhaxLink-Setup-<versión>.exe` (unos 70 MB). La versión es `0.1.N`: los dos
 primeros números salen de `app/ZendrhaxLink.csproj` y `N` es el número de commits (uno más si hay
-cambios sin confirmar). Configuración enseña además cuándo se compiló. No descarga nada:
-publica la app con .NET incluido, copia el Python con el que se creó
+cambios sin confirmar). Configuración enseña además cuándo se compiló.
+Publica la app con .NET incluido, copia el Python con el que se creó
 `engine/.venv` (sin pip, pruebas ni Tk), las bibliotecas que el motor usa, el
 motor y el SDK oficial, comprueba que el motor arranca con ese Python y
-compila `ZendrhaxLink.iss` con Inno Setup 6.
+compila `ZendrhaxLink.iss` con Inno Setup 6. Lo que falte (el .NET que se
+reparte, Opus y el ejecutor de contenedores) se baja de su sitio oficial.
+
+**Python y .NET van dentro, así que sus parches de seguridad llegan solo con una
+versión nueva de la app**: actualizar Windows no los cambia. Los dos están
+fijados, y el instalador no se genera si lo que quedó dentro es otra cosa:
+
+| Qué | Dónde se fija | Cómo se sube |
+|---|---|---|
+| Python | `engine/.python-version` y la huella de `tools/get_python.py` | Cambiar los dos y volver a crear `engine/.venv` |
+| .NET | `ShippedNetVersion` en `app/ZendrhaxLink.csproj` | Cambiarlo |
+
+Hasta la 0.1.143 se repartía el Python que hubiera en el PC (3.13.6) y el último
+.NET que conociera el SDK instalado (10.0.9), los dos con meses de retraso. Se
+pasó a Python 3.14 porque la rama 3.13 ya solo publica código fuente, sin
+versión para Windows. Conviene mirarlo cada mes: .NET saca parches el segundo martes.
 
 - Se instala para el usuario actual, sin administrador, en la carpeta
   `Programs/ZendrhaxLink` de `%LOCALAPPDATA%`. Instalar encima actualiza; una
@@ -3264,7 +3297,14 @@ RTL8852CE, `USB\VID_13D3&PID_3586`, controlador 18.4020.2412.2301, Windows
 ## Requisitos
 
 - Windows 11 con Bluetooth LE en rol de periférico.
-- Python 3.13 (el motor) y el SDK de .NET 10 (la app).
+- El SDK de .NET 10 (la app) y Python 3.14 (el motor). El Python exacto lo pone
+  `tools/get_python.py` en `engine/.python`, sin instalar nada en el PC:
+
+  ```powershell
+  $python = python tools/get_python.py
+  & "$python\python.exe" -m venv engine/.venv
+  engine\.venv\Scripts\python.exe -m pip install -r engine/requirements.txt
+  ```
 - Un token SDK de <https://gadgets.muse.ai/settings/sdk-tokens>. Es una
   credencial: no se guarda en el repositorio.
 - La app de Muse en el móvil, para emparejar.
@@ -3411,8 +3451,15 @@ y en cada pull request, en un Windows de GitHub recién creado:
 
 | Trabajo | Qué hace |
 |---|---|
-| Motor (Python) | Instala `engine/requirements.txt` en un entorno nuevo, pasa `engine/tests` y comprueba con `tools/check_strings.py` que cada texto de la app tiene traducción |
+| Motor (Python) | Con el mismo Python que se reparte, Opus y el ejecutor de contenedores, instala `engine/requirements.txt` en un entorno nuevo, pasa `engine/tests` y comprueba con `tools/check_strings.py` que cada texto de la app tiene traducción |
 | App (C#) | Compila `app/` y pasa `tests/windows` |
+| Lo que va en el instalador | Monta el paquete entero (`build.ps1 -SkipInstaller`): versiones de Python y .NET, huellas, y que el motor arranca. Sin instalador ni firma |
+
+- **Verde no es lo mismo que todo probado.** `tools/run_tests.py` enseña cada
+  prueba saltada con su motivo y deja la cuenta por archivo en el resumen de la
+  ejecución. Las del contenedor de Microsoft solo corren donde Windows lo tiene.
+- Las acciones de GitHub van fijadas por su commit entero, y
+  `.github/dependabot.yml` propone las nuevas una vez al mes en un pull request.
 
 - `engine/requirements.txt` fija cada biblioteca a una versión exacta y a la
   huella de su archivo (`--require-hashes`): pip rechaza cualquier otro, aquí y
@@ -3445,7 +3492,7 @@ Desde la raíz, con el entorno de Python preparado y el SDK de .NET 10 instalado
 ejecuta en PowerShell
 
 ```powershell
-engine\.venv\Scripts\python.exe -m unittest discover -s engine/tests
+engine\.venv\Scripts\python.exe -X utf8 tools/run_tests.py
 engine\.venv\Scripts\python.exe tools/check_strings.py
 dotnet run --project tests/windows/WindowsChecks.csproj -c Release
 dotnet build app/ZendrhaxLink.csproj -c Release -p:Platform=x64
@@ -3473,6 +3520,8 @@ Dicho tal cual, para la versión que incluye el modo aislado y lo que vino con �
 | Qué | Cómo se ha probado |
 |---|---|
 | Motor y app | Pruebas automáticas en cada cambio, en el PC del autor y en GitHub. Cubren la lógica, no un Muse de verdad. |
+| El cambio a Python 3.14 | Todas las pruebas del motor, y consultar el adaptador Bluetooth y los aparatos de sonido, con el Python del paquete. **Vincular, el uso con un Muse de verdad y una llamada, con este Python, todavía no.** |
+| Ajustes de la app dañados o sin poder guardarse | Con archivos inventados, y en una copia de la app: abrió con un ajuste estropeado, avisó de un cambio sin guardar y lo guardó al reintentar. Un disco lleno de verdad, no. |
 | Uso diario | Un solo PC: Windows 11, x64, adaptador Bluetooth Realtek. |
 | Actualizar desde la versión anterior | En ese PC, en cada versión, con la app en uso. Desde versiones antiguas, no. |
 | Vinculación | A mano en ese PC, varias veces, hasta la serie 0.1.8x. No se repite en cada versión, ni se ha hecho en un PC limpio o con otros adaptadores. |

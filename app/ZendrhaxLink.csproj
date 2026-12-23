@@ -35,7 +35,23 @@
     <LangVersion>latest</LangVersion>
     <!-- Los dos primeros números se cambian aquí; el tercero lo pone installer\build.ps1 (uno más por commit). -->
     <Version>0.1.0</Version>
+    <!-- El .NET que va dentro del instalador, con sus parches de seguridad: se sube aquí con cada parche de .NET
+         (https://dotnet.microsoft.com/download/dotnet/10.0). Sin decirlo, sería el último que conociera el SDK de
+         quien compila. installer\build.ps1 comprueba que es el que quedó dentro. -->
+    <ShippedNetVersion>10.0.16</ShippedNetVersion>
   </PropertyGroup>
+
+  <!-- Solo .NET y el .exe que lo arranca: RuntimeFrameworkVersion cambiaría también el paquete del SDK de Windows. -->
+  <Target Name="ShipThisNet" BeforeTargets="ProcessFrameworkReferences" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <KnownFrameworkReference Condition="'%(Identity)' == 'Microsoft.NETCore.App' and '%(TargetFramework)' == 'net10.0'">
+        <LatestRuntimeFrameworkVersion>$(ShippedNetVersion)</LatestRuntimeFrameworkVersion>
+      </KnownFrameworkReference>
+      <KnownAppHostPack Condition="'%(Identity)' == 'Microsoft.NETCore.App' and '%(TargetFramework)' == 'net10.0'">
+        <AppHostPackVersion>$(ShippedNetVersion)</AppHostPackVersion>
+      </KnownAppHostPack>
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <!-- Cuándo se compiló: la app lo enseña junto a la versión, para distinguir dos compilaciones. -->
