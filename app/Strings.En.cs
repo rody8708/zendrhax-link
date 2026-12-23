@@ -1055,6 +1055,7 @@ internal static class Strings
             "The file already exists and will be replaced. A copy of it as it is now is kept first (if it is under 100 MB)",
         ["Deshacer un cambio en un archivo"] = "Undo a change to a file",
         ["Ver las copias de archivos guardadas"] = "See the kept copies of files",
+        ["Ver cómo va un comando largo"] = "See how a long command is going",
         ["Muse quiere deshacer un cambio quitando un archivo que creó"] = "Muse wants to undo a change by removing a file it created",
         ["Muse quiere devolver un archivo a como estaba antes"] = "Muse wants to put a file back as it was before",
         ["Vuelve a como estaba el {0}"] = "It goes back to how it was on {0}",

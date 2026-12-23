@@ -162,6 +162,7 @@ public sealed class ActivityEntry
         "file.create" => Loc.T("Crear un archivo de texto"),
         "file.restore" => Loc.T("Deshacer un cambio en un archivo"),
         "file.backups" => Loc.T("Ver las copias de archivos guardadas"),
+        "system.job" => Loc.T("Ver cómo va un comando largo"),
         "device.health" => Loc.T("Ver el estado del PC"),
         "device.help" => Loc.T("Consultar qué puede hacer en este PC"),
         "device.presence" => Loc.T("Ver si estás en el PC"),

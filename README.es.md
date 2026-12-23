@@ -22,7 +22,9 @@ herramientas de tu PC.
 ## Qué puede hacer Muse en tu PC
 
 - Ejecutar comandos y mantener terminales abiertas entre mensajes, también
-  como administrador si lo activas.
+  como administrador si lo activas. Uno que tarda más de minuto y medio
+  (compilar, instalar) sigue solo: Muse no se queda esperando ni lo repite, y
+  tu PC le avisa en el chat al terminar. Mientras, puede ver cómo va o pararlo.
 - Leer, buscar, crear y editar archivos como un agente de código, con copia
   de cada archivo antes de cambiarlo. En Actividad ves qué cambió y lo
   deshaces tú con un clic.
@@ -496,7 +498,8 @@ es cuánto puede hacer sin que lo veas antes.
   pausa cuelga también la llamada o «Solo actuar» que hubiera y no deja abrir
   otra, y las rutinas con hora no salen: las que tocaban salen al reanudar si
   sigue siendo ese día, no las cambiaste y no cerraste la app. Si lo eliges, la pausa cierra
-  también las terminales que Muse dejó abiertas.
+  también las terminales que Muse dejó abiertas. Un comando largo que seguía en
+  segundo plano se corta siempre, y también si cierras la app.
 - Si pones el ratón y el teclado en «Bloquear» o «Preguntar» mientras Muse
   está a mitad de una orden de varios pasos, la orden se corta antes del paso
   siguiente.
@@ -532,8 +535,9 @@ Para que sepas qué estás instalando:
   del disco (visto una vez con un Muse de verdad; lo demás, con archivos de
   prueba).
 - **Nuevo y sin probar con un Muse de verdad:** «Sin preguntar durante un
-  rato», leer documentos de Word, Excel, PowerPoint y PDF, «Enseñar a Muse»
-  y tener más de un Muse en el PC. Se probaron con dobles y con documentos
+  rato», leer documentos de Word, Excel, PowerPoint y PDF, «Enseñar a Muse»,
+  que un comando largo siga solo y el PC avise al terminar, y tener más de un
+  Muse en el PC. Se probaron con dobles y con documentos
   de prueba. **Vincular un segundo Muse no se ha probado nunca**: la app
   aparta lo del primero y empieza de cero, pero el paso por Bluetooth con una
   segunda cuenta está por ver.

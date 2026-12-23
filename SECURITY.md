@@ -267,6 +267,9 @@ in other words or say "no".
   real notice. The rest was
   tested with a stand-in for Muse and for the screen, and the proposal window
   in a copy of the app with a simulated engine.
+- That a long command goes on in the background and Muse waits for the message
+  instead of running it again (`system.job`): tried with real commands and a
+  stand-in for Muse, not with a Muse.
 - Pairing on a clean PC and with Bluetooth adapters other than the author's.
 - Muse looking at a picture or a PDF page on disk (`file.view`): seen once
   with a real Muse on the author's PC (one picture and one PDF page, under a
@@ -591,6 +594,9 @@ cosas, contesta con otras palabras o di «no».
   rutina lanzada sola por un aviso, se probaron solo con dobles, no con un
   Muse, una lista ni un aviso de verdad. El resto se probó con un doble de Muse y de la pantalla, y la ventana
   de la propuesta en una copia de la app con un motor simulado.
+- Que un comando largo siga en segundo plano y Muse espere el aviso en vez de
+  repetirlo (`system.job`): probado con comandos de verdad y un doble de Muse,
+  no con un Muse.
 - La vinculación en un PC limpio y con adaptadores Bluetooth distintos del del
   autor.
 - Que Muse mire una imagen o una página de PDF del disco (`file.view`):

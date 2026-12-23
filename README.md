@@ -22,7 +22,10 @@ tools of your PC.
 ## What Muse can do on your PC
 
 - Run commands and keep terminals open between messages, as administrator too
-  if you turn that on.
+  if you turn that on. One that takes over a minute and a half (a build, an
+  install) goes on by itself: Muse does not sit waiting or run it again, and
+  your PC messages it in the chat when it ends. Meanwhile it can see how it is
+  going or stop it.
 - Read, search, create and edit files like a coding agent, with a backup of
   each file before it changes it. In Activity you see what changed and undo
   it yourself with one click.
@@ -499,7 +502,9 @@ first.
   another, and timed routines do not go out: the ones that came due go out
   when you resume, if it is still that day, you did not change them and you
   did not close the app. If
-  you choose so, pausing also closes the terminals Muse left open.
+  you choose so, pausing also closes the terminals Muse left open. A long
+  command still going in the background is always stopped, and also if you
+  close the app.
 - If you set mouse and keyboard to "Block" or "Ask" while Muse is in the
   middle of an order with several steps, the order stops before the next
   step.
@@ -535,7 +540,8 @@ So you know what you are installing:
   only" mode, and Muse looking at pictures and PDFs on disk (seen once with a
   real Muse; the rest, with test files).
 - **New and not tested with a real Muse:** "No questions for a while",
-  reading Word, Excel, PowerPoint and PDF documents, "Show to Muse", and
+  reading Word, Excel, PowerPoint and PDF documents, "Show to Muse", a
+  long command going on by itself with the PC telling Muse when it ends, and
   having more than one Muse on the PC. They were tested with stand-ins and
   test documents. **Pairing a second Muse has never been tested**: the app
   sets the first one's data aside and starts from scratch, but the Bluetooth

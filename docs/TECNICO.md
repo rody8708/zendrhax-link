@@ -160,6 +160,7 @@ sustituye lo que depende de Linux:
 | `pc_help.py` | No sustituye nada: `device.help`, lo que Muse puede hacer en este PC ahora mismo y cómo |
 | `app_update.py` | No sustituye nada: lo que la app cuenta de su versión, para que Muse lo sepa y avise de una nueva |
 | `file_backup.py` | No sustituye nada: guarda cada archivo antes de que `file.create`, `file.write` o `file.edit` lo cambien, y añade `file.backups` y `file.restore` para deshacer |
+| `long_commands.py` | No sustituye nada: un comando que tarda sigue en segundo plano, y añade `system.job` para ver cómo va o pararlo |
 | `long_output.py` | No sustituye nada: guarda entera la salida de un comando que no cabe en un mensaje y devuelve su principio, su final y dónde está |
 | `projects.py` | No sustituye nada: la lista de carpetas de trabajo del dueño, que Muse ve en `device.help` con sus notas y el estado de git |
 | `quick_chat.py` | No sustituye nada: manda lo que el dueño escribe en el chat rápido y cuenta a la app qué hace y dice Muse |
@@ -1796,6 +1797,46 @@ siempre, sin «permitir siempre» (`secret_env.asks`, motivo `secrets` en
 `approvals._GRAVE_HINTS`). Uno que lo esconda pasa. Sin el modo aislado, además,
 un programa puede leer el entorno de otro proceso del dueño. El registro solo
 dice cuántas variables parecen una clave, nunca sus nombres.
+
+### Los comandos que tardan (`long_commands.py`)
+
+**Por qué.** En una prueba con un Muse de verdad (23-12-2026), un `system.run` de
+145 segundos terminó bien, pero a los 128 Muse ya había dejado de esperarlo y lo
+lanzó otra vez. Es una sola observación; en otra, a los 100 segundos, sí esperó.
+Repetir una compilación solo pierde tiempo; repetir algo que instala, publica o
+borra, no.
+
+**Qué hace.** A los 90 segundos (`HAND_OVER_S`), `system.run` y `system.admin`
+contestan `still_running` con un identificador (`j-` y seis cifras al azar), lo
+último que escribió y que no lo repita. El comando sigue en su hilo, con el mismo
+aislamiento, y puede durar una hora (`MAX_S`) o lo que Muse pidiera en
+`timeout_ms`. Si por ese límite se iba a cortar en los 15 segundos siguientes, se
+le espera. Caben 8 a la vez; con más, el siguiente se espera entero, como antes.
+
+- **Al terminar**, `service_win.tell_long_commands` se lo escribe a Muse en el
+  chat: cuánto duró y el código de salida. **No lo que imprimió:** es texto de
+  fuera y en el chat llegaría como si lo dijera el dueño. Eso lo lee con
+  `system.job`. Cuentan 20 avisos por hora, como los de `muse-watch`; los demás
+  esperan. Si Muse ya leyó el resultado, no se le avisa. Va siempre al chat
+  principal: la orden no dice desde qué chat se dio.
+- **`system.job`** da el estado y lo último que escribió o, si acabó, todo lo que
+  habría devuelto; con `stop`, lo para (los de administrador, no). No pregunta: es
+  un comando que ya se dejó ejecutar. Con el permiso de comandos apagado, o en
+  pausa, no contesta. Se recuerdan los 20 últimos, en memoria.
+- **No se repite.** El mismo comando en la misma carpeta, mientras sigue en
+  marcha, se rechaza antes de preguntar al dueño (`WindowsExecutor.objection`). Se
+  compara el texto: uno escrito de otra forma pasa.
+- **La pausa lo corta** y no se avisa después; `system.job` dice que lo paró el
+  dueño. Al cerrar el motor también se corta. Mientras dura, el PC no se suspende.
+- **Con «Avisar a Muse de lo que pasa en el PC» apagado** sigue igual en segundo plano, pero se le
+  dice a Muse que no habrá aviso y que pregunte él.
+- **En una rutina de pasos** no se aplica: cada paso espera su resultado, con los
+  límites de siempre (`WindowsExecutor.to_the_end`). Las herramientas MCP que
+  tardan tampoco pasan a segundo plano.
+
+El registro lleva el identificador, los segundos y el código de salida; nunca el
+comando ni su salida. Se prueba con PowerShell de verdad y un doble de Muse
+(`tests/test_long_commands.py`).
 
 ### La salida larga de un comando (`long_output.py`)
 
