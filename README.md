@@ -540,12 +540,13 @@ So you know what you are installing:
   brightness, sleep, shut down), the voice call, the live mascot, "Act
   only" mode, and Muse looking at pictures and PDFs on disk (seen once with a
   real Muse; the rest, with test files).
+- **Seen with a real Muse, but little:** a long command going on by itself with
+  the PC telling Muse when it ends (twice; the last time, without spending turns
+  waiting). Stopping one from the app, only with stand-ins.
 - **New and not tested with a real Muse:** "No questions for a while",
   reading Word, Excel, PowerPoint and PDF documents, "Show to Muse", and
   having more than one Muse on the PC. They were tested with stand-ins and
-  test documents. A long command going on by itself with the PC telling Muse
-  when it ends was seen once with a real Muse: the message arrived, but Muse
-  spent a turn waiting; the fix for that is untested. **Pairing a second Muse has never been tested**: the app
+  test documents. **Pairing a second Muse has never been tested**: the app
   sets the first one's data aside and starts from scratch, but the Bluetooth
   step with a second account remains to be seen.
 - **It ships two third-party binaries downloaded separately**, unmodified and

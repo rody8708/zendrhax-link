@@ -1837,8 +1837,11 @@ le espera. Caben 8 a la vez; con más, el siguiente se espera entero, como antes
   llegó, pero Muse lo hizo con `muse-session … -Wait 100` y después gastó otra orden
   en esperar un minuto más. Desde entonces `-Wait` tiene un tope de 75 segundos
   (`sessions.MAX_WAIT_S`) y la guía, la ayuda y el propio mensaje de «sigue en
-  marcha» le dicen que deje un `muse-watch session` y cierre el turno. **Este
-  cambio está sin probar con un Muse de verdad.**
+  marcha» le dicen que deje un `muse-watch session` y cierre el turno. Repetida
+  la prueba ese día con la 0.1.146, Muse usó `system.run` sin terminal: una orden, el
+  paso a segundo plano a los 90 segundos, el aviso a los 150 y `system.job` para leer
+  el resultado, sin nada en medio. El tope dentro de una terminal no se ha visto
+  todavía con un Muse de verdad.
 - **En una rutina de pasos** no se aplica: cada paso espera su resultado, con los
   límites de siempre (`WindowsExecutor.to_the_end`). Las herramientas MCP que
   tardan tampoco pasan a segundo plano.

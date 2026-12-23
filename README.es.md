@@ -535,12 +535,13 @@ Para que sepas qué estás instalando:
   mascota en directo, el modo «Solo actuar» y que Muse mire imágenes y PDF
   del disco (visto una vez con un Muse de verdad; lo demás, con archivos de
   prueba).
+- **Visto con un Muse de verdad, pero poco:** que un comando largo siga solo y el
+  PC avise al terminar (dos veces; en la última, sin gastar turnos esperando).
+  Pararlo desde la app, solo con dobles.
 - **Nuevo y sin probar con un Muse de verdad:** «Sin preguntar durante un
   rato», leer documentos de Word, Excel, PowerPoint y PDF, «Enseñar a Muse»,
   y tener más de un Muse en el PC. Se probaron con dobles y con documentos
-  de prueba. Que un comando largo siga solo y el PC avise al terminar se vio una
-  vez con un Muse de verdad: el aviso llegó, pero Muse gastó un turno esperando;
-  el arreglo de eso está sin probar. **Vincular un segundo Muse no se ha probado nunca**: la app
+  de prueba. **Vincular un segundo Muse no se ha probado nunca**: la app
   aparta lo del primero y empieza de cero, pero el paso por Bluetooth con una
   segunda cuenta está por ver.
 - **Lleva dos binarios de terceros descargados aparte**, sin modificar y

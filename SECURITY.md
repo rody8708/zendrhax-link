@@ -268,9 +268,10 @@ in other words or say "no".
   tested with a stand-in for Muse and for the screen, and the proposal window
   in a copy of the app with a simulated engine.
 - That a long command goes on in the background and Muse waits for the message
-  instead of running it again (`system.job`): seen once with a real Muse. It ran
-  once and the message arrived, but Muse spent a turn waiting; the change that
-  addresses it, and stopping one from the app, were tried only with stand-ins.
+  instead of running it again (`system.job`): seen twice with a real Muse. It did
+  not repeat it and the message arrived; the first time it spent a turn waiting
+  in a terminal, the second time none. Stopping one, from the app or by Muse, was
+  tried only with stand-ins.
 - Pairing on a clean PC and with Bluetooth adapters other than the author's.
 - Muse looking at a picture or a PDF page on disk (`file.view`): seen once
   with a real Muse on the author's PC (one picture and one PDF page, under a
@@ -596,9 +597,9 @@ cosas, contesta con otras palabras o di «no».
   Muse, una lista ni un aviso de verdad. El resto se probó con un doble de Muse y de la pantalla, y la ventana
   de la propuesta en una copia de la app con un motor simulado.
 - Que un comando largo siga en segundo plano y Muse espere el aviso en vez de
-  repetirlo (`system.job`): visto una vez con un Muse de verdad. Se lanzó una vez
-  y el aviso llegó, pero Muse gastó un turno esperando; el cambio que lo arregla,
-  y pararlo desde la app, se probaron solo con dobles.
+  repetirlo (`system.job`): visto dos veces con un Muse de verdad. No lo repitió y
+  el aviso llegó; la primera gastó un turno esperando en una terminal y la segunda,
+  ninguno. Pararlo, desde la app o por orden de Muse, se probó solo con dobles.
 - La vinculación en un PC limpio y con adaptadores Bluetooth distintos del del
   autor.
 - Que Muse mire una imagen o una página de PDF del disco (`file.view`):
